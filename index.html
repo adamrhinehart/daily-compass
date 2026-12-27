@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daily Compass</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Compass">
+<meta name="theme-color" content="#0f5660">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b2327);--ink:light-dark(#12343a,#e9f3f2);--soft:light-dark(#4c686c,#a5c0c0);--field:light-dark(#fde9e1,#15363b);--line:light-dark(#d5dfdf,#2b4e53);--teal:light-dark(#0f5660,#8fd6d6);--on:light-dark(#fff,#0b2327);--coral:light-dark(#d8432b,#ff8d74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Gabarito,system-ui,sans-serif;line-height:1.1;margin:0}
+h2{font-size:24px}p{margin:0}button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:12px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+main,.in{max-width:640px;margin:auto;padding-inline:18px}
+.soft{color:var(--soft);font-size:15px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.sample{background:var(--coral);color:var(--on);text-align:center;font-size:15px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px}
+#login{padding-top:calc(48px + env(safe-area-inset-top))}#login h1{font-size:40px;margin-bottom:8px}
+#login label{display:block;font-weight:600;margin-top:18px}#login input{width:100%;min-height:52px;padding:0 14px;margin-top:6px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg)}
+#sky{position:relative;overflow:hidden;color:#12343a;background:linear-gradient(#ffc9b3,#ffe6d6);--h1:#f3a48c;--h2:#cf6f5e;--h3:#0f5660;--orb:#fff6e6}
+#sky.pm{color:#f3fbfa;background:linear-gradient(#0c3a43,#2a7078);--h1:#1f5f68;--h2:#154a53;--h3:#0a2b31;--orb:#ffe1d4}
+#sky svg{position:absolute;inset:auto 0 0;width:100%;height:100%}
+#sky .in{position:relative;padding-block:calc(18px + env(safe-area-inset-top)) 104px}
+#sky h1{font-size:38px}
+.days{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.days button{font-weight:600;padding:0 12px;margin-inline:-12px}.days button:disabled{opacity:.4}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--field);margin:18px 0 26px}
+.seg button{font-weight:600}.seg [aria-pressed=true]{background:var(--teal);color:var(--on)}
+</style>
+<p class="sample" id="warn" role="status" hidden></p>
+<main id="login" hidden><h1>Daily Compass</h1><p class="soft">Sign in once and this phone will remember you.</p>
+<form id="lf"><label>Email<input id="email" type="email" autocomplete="username" autocapitalize="none" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="go" id="signin" style="margin-top:24px">Sign in</button><p id="lerr" role="alert"></p></form></main>
+<section id="today" hidden>
+<header id="sky">
+<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="318" cy="112" r="44" fill="var(--orb)" opacity=".28"/><circle cx="318" cy="112" r="29" fill="var(--orb)"/>
+<path d="M0 178Q70 138 150 170T290 158T400 166V240H0Z" fill="var(--h1)"/>
+<path d="M0 204Q90 162 190 198T400 186V240H0Z" fill="var(--h2)"/>
+<path d="M0 222Q120 196 230 218T400 212V240H0Z" fill="var(--h3)"/>
+</svg>
+<div class="in"><div class="days"><button id="prev">Previous day</button><button id="next">Next day</button></div>
+<p id="rel" style="font-weight:600"></p><h1 id="date"></h1></div>
+</header>
+<style>
+.row{padding:16px 0;border-top:1px solid var(--line)}.row:first-child{border:0;padding-top:0}
+.row b{font-size:18px;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.opts button{background:var(--field);min-height:54px;padding:4px 0;font-weight:700;font-size:18px;line-height:1.15}
+.opts small{display:block;font-size:13px;font-weight:500}
+.opts [aria-pressed=true]{background:var(--teal);color:var(--on)}
+.period [aria-pressed=true]{background:var(--coral)}
+.step{display:flex;align-items:center;gap:14px;margin-top:10px}
+.step button{width:54px;height:54px;background:var(--field);font-size:26px;font-weight:600}
+.step output{font:700 28px Gabarito,sans-serif;min-width:120px;text-align:center}
+textarea{width:100%;min-height:104px;margin-top:10px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);font-size:16px;resize:vertical}
+.go{width:100%;background:var(--coral);color:var(--on);font-weight:700;font-size:18px;min-height:56px;margin:10px 0 8px}
+</style>
+<main>
+<div class="seg" role="group" aria-label="Check-in"><button id="am">Morning</button><button id="pm">Evening</button></div>
+<div id="form"></div>
+<button class="go" id="done">Done</button>
+<p id="saved" class="soft" role="status" style="text-align:center">Saves as you tap. Skip anything you like.</p>
+</main>
+</section>
+
+<style>
+.page{padding-top:calc(28px + env(safe-area-inset-top))}.mon{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mon button{font-weight:600;padding:0 10px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.cal i{font-style:normal;font-size:13px;color:var(--soft)}
+.cal button{aspect-ratio:1;padding:0;font-weight:600;position:relative;background:var(--field)}
+.cal button.f{background:color-mix(in srgb,var(--teal) var(--p),var(--field))}
+.cal button.hi{color:var(--on)}.cal button:disabled{background:none;opacity:.45}
+.cal .now{outline:2.5px solid var(--ink);outline-offset:1px}
+.cal .per::after{content:"";position:absolute;left:50%;bottom:5px;width:14px;height:4px;margin-left:-7px;border-radius:3px;background:var(--coral);box-shadow:0 0 0 1.5px var(--bg)}
+</style>
+<section id="calendar" hidden><main class="page">
+<div class="mon"><button id="mprev">Earlier</button><h2 id="mname"></h2><button id="mnext">Later</button></div>
+<div class="cal" id="cal"></div>
+<p class="soft" style="margin-top:16px">Darker days were harder: it's the average of irritability, anxiety, sadness, pessimism, sensitivity and overwhelm. <span id="perkey">A coral mark means a period day.</span> Tap any day to read or change it.</p>
+</main></section>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;margin:18px -18px;padding:4px 18px}
+.chips button{flex:none;padding:0 16px;background:var(--field);font-weight:600;border-radius:22px}
+.chips [aria-pressed=true]{background:var(--teal);color:var(--on)}
+#chart{display:block;width:100%;height:250px}#chart text{font:13px Figtree,sans-serif;fill:var(--soft)}
+.cmp{margin-top:26px}.cmp h3{font-size:19px;margin-bottom:10px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 2em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bar span{height:22px;border-radius:6px;background:var(--teal)}.bar.a span{background:var(--coral)}.bar b{text-align:right}
+</style>
+<section id="patterns" hidden><main class="page">
+<h2 id="find"></h2>
+<div class="chips" id="chips" role="group" aria-label="Rating to chart"></div>
+<svg id="chart" role="img" aria-label="Rating over the last 60 days"></svg>
+<div id="cmps"></div>
+<p class="soft" style="margin-top:20px">A pattern worth trusting takes at least two full months. It can show what tends to happen together, not what causes it.</p>
+</main></section>
+
+<style>
+.set{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--line);min-height:56px}
+.set input{appearance:none;flex:none;width:54px;height:32px;margin:0;border-radius:16px;background:var(--line);position:relative;cursor:pointer}
+.set input::after{content:"";position:absolute;width:26px;height:26px;top:3px;left:3px;border-radius:50%;background:#fff;transition:left .15s}
+.set input:checked{background:var(--teal)}.set input:checked::after{left:25px}
+nav{padding-bottom:env(safe-area-inset-bottom);position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:2}
+nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{min-height:64px;font-size:15px;font-weight:600;color:var(--soft);border-radius:0;border-top:4px solid transparent}
+nav [aria-current]{color:var(--teal);border-color:var(--coral)}
+</style>
+<section id="settings" hidden><main class="page">
+<h2>What to ask me</h2><p class="soft" style="margin:8px 0 14px">Turn off anything that isn't useful. Each person has their own settings.</p>
+<div id="sets"></div>
+<h2 style="margin-top:32px">Your entries</h2><p class="soft" style="margin:8px 0">Saves every entry as a spreadsheet file. The database keeps no backups of its own, so do this every month or so.</p>
+<button class="go" id="copy">Download my entries</button>
+<button id="out" style="width:100%;font-weight:600">Sign out on this device</button>
+</main></section>
+
+<nav aria-label="Main" id="bar" hidden><div id="nav"><button data-t="today">Today</button><button data-t="calendar">Calendar</button><button data-t="patterns">Patterns</button><button data-t="settings">Settings</button></div></nav>
+
+<script src="supabase.js"></script>
+<script>
+{
+// This key is meant to be public. The database's own rules limit each person to their own entries.
+const db=supabase.createClient('https://iybeilfzwpegizuzyvxk.supabase.co','sb_publishable_6ChjO6vrk3lZl4q-uNeZrg_I-EvV3qF');
+const $=i=>document.getElementById(i);
+const R=[
+['sleepProb','Sleep problems','Poor or broken sleep','m'],['fatigue','Fatigue','Low on energy, body or mind','m'],
+['irritability','Irritability','Easily annoyed or frustrated','e'],['anxiety','Anxiety','Worry, tension, unease','e'],
+['sadness','Sadness','Feeling down or discouraged','e'],['pessimism','Pessimism','Seeing things negatively','e'],
+['sensitivity','Emotional sensitivity','Easily hurt or offended','e'],['overwhelm','Overwhelm','Everyday demands felt like too much','e'],
+['swings','Mood swings','Sudden changes in how I felt','e'],['desire','Sexual desire','Just a level, not good or bad','e'],
+['interference','Effect on my day','How much today’s feelings made work, home or time with people harder','e']];
+const HARD=['irritability','anxiety','sadness','pessimism','sensitivity','overwhelm'];
+const W=['None','Mild','Medium','Strong','Extreme'],F=['None','Spotting','Light','Medium','Heavy'];
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+// Until 3 am it is still "last night", so a late check-in lands on the right day.
+const now=()=>{const d=new Date();return add(d,d.getHours()<3?-1:0)};
+const partNow=()=>{const h=new Date().getHours();return h>=3&&h<14?'m':'e'};
+let S={e:{},off:{},cycle:true},day=now(),opened=key(day),part=partNow(),month=new Date(day.getFullYear(),day.getMonth(),1),metric='irritability',tab='today';
+
+
+let uid=null,busy=false,timer;
+const warn=m=>{$('warn').textContent=m||'';$('warn').hidden=!m};
+// Changes wait on the phone until the database confirms them, so a dropped signal loses nothing.
+const pk=()=>'dc-pending-'+uid;
+const getP=()=>{try{return JSON.parse(localStorage.getItem(pk()))||{}}catch{return{}}};
+const setP=p=>{try{localStorage.setItem(pk(),JSON.stringify(p))}catch{warn('This phone is blocking storage, so changes may not be saved.')}};
+function change(id,v){
+  const k=key(day),p=getP();(p[k]||={})[id]=v??null;setP(p);
+  $('saved').textContent='Saving…';clearTimeout(timer);timer=setTimeout(flush,600);
+}
+async function flush(){
+  if(busy||!uid)return;busy=true;clearTimeout(timer);let ok=true;const who=uid,sent=getP();
+  for(const k of Object.keys(sent)){
+    let error;
+    try{({error}=k=='settings'?await db.from('settings').upsert({user_id:who,data:sent[k]}):await db.rpc('save_entry',{p_day:k,p_patch:sent[k]}))}catch(x){error=x}
+    if(uid!=who){busy=false;return}
+    if(error){ok=false;break}
+    const p=getP();
+    if(k=='settings'){if(JSON.stringify(p[k])==JSON.stringify(sent[k]))delete p[k]}
+    else{for(const f in sent[k])if(p[k]&&p[k][f]===sent[k][f])delete p[k][f];if(p[k]&&!Object.keys(p[k]).length)delete p[k]}
+    setP(p);
+  }
+  busy=false;
+  if(!ok){$('saved').textContent='Saved on this phone. It will sync when you’re back online.';timer=setTimeout(flush,20000)}
+  else if(Object.keys(getP()).length)flush();
+  else if($('saved').textContent=='Saving…')$('saved').textContent='Saved';
+}
+async function load(){
+  const who=uid,all={};
+  try{
+    for(let from=0;;from+=1000){
+      const {data,error}=await db.from('entries').select('day,data').order('day').range(from,from+999);
+      if(error)throw error;for(const x of data)all[x.day]=x.data;if(data.length<1000)break;
+    }
+    const {data,error}=await db.from('settings').select('data').maybeSingle();if(error)throw error;
+    if(uid!=who)return;
+    S.e=all;S.off=data?.data.off||{};S.cycle=data?.data.cycle??true;warn('');
+  }catch{if(uid==who)warn('Can’t reach your journal right now. You can still check in, and it will sync later.')}
+  if(uid!=who)return;
+  const p=getP();
+  for(const k in p)if(k=='settings'){S.off=p[k].off||{};S.cycle=p[k].cycle}
+    else{const x=S.e[k]||={};for(const f in p[k])if(p[k][f]===null)delete x[f];else x[f]=p[k][f]}
+}
+const E=()=>S.e[key(day)]||={};
+const on=p=>R.filter(r=>r[3]==p&&!S.off[r[0]]);
+const opts=(id,l,v,c='')=>`<div class="opts ${c}" data-id="${id}">${l.map((w,i)=>`<button data-v="${i}" aria-pressed="${v===i}">${c?'':i}<small>${w}</small></button>`).join('')}</div>`;
+
+function drawDay(){
+  const e=S.e[key(day)]||{},n=Math.round((new Date(...ymd(now()))-new Date(...ymd(day)))/864e5);
+  $('sky').className=part=='e'?'pm':'';
+  $('rel').textContent=n==0?'Today':n==1?'Yesterday':n+' days ago';
+  $('date').textContent=day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  $('next').disabled=n<=0;
+  $('am').setAttribute('aria-pressed',part=='m');$('pm').setAttribute('aria-pressed',part=='e');
+  let h=part=='m'?`<div class="row"><b>Hours of sleep</b><div class="step"><button data-f="hours" data-s="-.5" aria-label="Half an hour less">−</button><output id="hrs">${e.hours??'–'}</output><button data-f="hours" data-s=".5" aria-label="Half an hour more">+</button></div></div>`:S.off.exercise?'':`<div class="row"><b>Minutes of exercise</b><p class="soft">Walking, trampoline, any movement that counts</p><div class="step"><button data-f="exercise" data-s="-15" aria-label="15 minutes less">−</button><output id="mins">${e.exercise??'–'}</output><button data-f="exercise" data-s="15" aria-label="15 minutes more">+</button></div></div>`;
+  h+=on(part).map(r=>`<div class="row"><b>${r[1]}</b><p class="soft">${r[2]}</p>${opts(r[0],W,e[r[0]])}</div>`).join('');
+  if(part=='e'){
+    if(S.cycle)h+=`<div class="row"><b>Period</b>${opts('period',F,e.period,'period')}</div>`;
+    h+=`<div class="row"><label for="note"><b>How did I feel about my life today, and did my actual circumstances change enough to explain it?</b></label><textarea id="note" placeholder="A sentence or two is plenty"></textarea></div>`;
+  }
+  $('form').innerHTML=h;
+  if($('note'))$('note').value=e.note||'';
+  $('saved').textContent='Saves as you tap. Skip anything you like.';
+}
+const ymd=d=>[d.getFullYear(),d.getMonth(),d.getDate()];
+const hard=e=>{const v=HARD.map(i=>e?.[i]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b)/v.length:null};
+function drawCal(){
+  $('mname').textContent=month.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const T=key(now()),n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+  $('mnext').disabled=key(add(month,n))>T;
+  let h=['S','M','T','W','T','F','S'].map(d=>`<i>${d}</i>`).join('')+'<i></i>'.repeat(month.getDay());
+  for(let i=0;i<n;i++){const k=key(add(month,i)),e=S.e[k],v=hard(e),p=v==null?0:Math.min(100,v*32);
+    h+=`<button data-k="${k}" ${k>T?'disabled':''} class="${v!=null?'f':''} ${p>45?'hi':''} ${k==T?'now':''} ${S.cycle&&e?.period?'per':''}" style="--p:${p}%">${i+1}</button>`}
+  $('cal').innerHTML=h;$('perkey').hidden=!S.cycle;
+}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function drawPat(){
+  const list=R.filter(r=>!S.off[r[0]]);if(!list.length){$('find').textContent='Turn on a rating in Settings to see patterns';$('chips').innerHTML=$('chart').innerHTML=$('cmps').innerHTML='';return}
+  if(S.off[metric])metric=list[0][0];
+  const name=R.find(r=>r[0]==metric)[1];
+  $('chips').innerHTML=list.map(r=>`<button data-m="${r[0]}" aria-pressed="${r[0]==metric}">${r[1]}</button>`).join('');
+  const T=now(),D=[];for(let i=59;i>=0;i--){const d=add(T,-i);D.push({d,e:S.e[key(d)]||{}})}
+  const w=$('chart').clientWidth||340,H=250,l=52,X=i=>l+i*(w-l-8)/59,Y=v=>206-v*44;let g='';
+  if(S.cycle)D.forEach((o,i)=>{if(o.e.period){g+=`<rect x="${X(i)-(X(1)-X(0))/2}" y="26" width="${X(1)-X(0)+.5}" height="180" fill="var(--coral)" opacity=".28"/>`;if(!D[i-1]?.e.period)g+=`<text x="${Math.min(X(i),w-44)}" y="16">Period</text>`}});
+  ['None','Mild','Med','Strong','Max'].forEach((t,v)=>g+=`<line x1="${l}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${t}</text>`);
+  let p='';D.forEach((o,i)=>{const a=avg([-1,0,1].map(j=>D[i+j]?.e[metric]).filter(x=>x!=null));if(a!=null)p+=(p?'L':'M')+X(i).toFixed(1)+' '+Y(a).toFixed(1)});
+  g+=`<path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>`;
+  [0,20,40].forEach(i=>g+=`<text x="${X(i)}" y="232">${D[i].d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</text>`);
+  $('chart').innerHTML=g;$('chart').setAttribute('width',w);
+  const V=D.filter(o=>o.e[metric]!=null),sets=[];
+  if(S.cycle){
+    const starts=D.map((o,i)=>o.e.period&&!D[i-1]?.e.period&&!D[i-2]?.e.period?i:-1).filter(i=>i>0);
+    const pre=o=>{const i=D.indexOf(o);return starts.some(s=>s-i>0&&s-i<=7)};
+    sets.push(['Week before a period','Other days',V.filter(pre),V.filter(o=>!pre(o)),'in the week before a period','With your cycle']);
+  }
+  const sl=V.filter(o=>o.e.hours!=null);
+  sets.push(['Under 6½ hours of sleep','6½ hours or more',sl.filter(o=>o.e.hours<6.5),sl.filter(o=>o.e.hours>=6.5),'after short sleep','With sleep']);
+  if(!S.off.exercise){
+    // Morning ratings come before that day's exercise, so compare them with the day before.
+    const am=R.find(r=>r[0]==metric)[3]=='m',mv=o=>am?D[D.indexOf(o)-1]?.e.exercise:o.e.exercise,mo=V.filter(o=>mv(o)!=null),q=am?' the day before':'';
+    sets.push(['30 minutes or more'+q,'Under 30 minutes'+q,mo.filter(o=>mv(o)>=30),mo.filter(o=>mv(o)<30),'','With exercise']);
+  }
+  let f=name+' over the last 60 days';
+  $('cmps').innerHTML=sets.map((s,i)=>{const a=avg(s[2].map(o=>o.e[metric])),b=avg(s[3].map(o=>o.e[metric]));if(s[2].length<4||s[3].length<4)return'';
+    if(i==0)f=Math.abs(a-b)<.4?name+' stays about the same '+s[4]:name+' runs '+(a>b?'higher ':'lower ')+s[4];
+    const bar=(t,v,c)=>`<div class="bar ${c}">${t}<div><span style="display:block;width:${Math.max(2,v*25)}%"></span></div><b>${v.toFixed(1)}</b></div>`;
+    return`<div class="cmp"><h3>${s[5]}</h3>${bar(s[0],a,'a')}${bar(s[1],b,'')}</div>`}).join('');
+  $('find').textContent=f;
+}
+function drawSet(){
+  $('sets').innerHTML=`<label class="set"><b>Period tracking</b><input type="checkbox" id="set-cycle" ${S.cycle?'checked':''}></label><label class="set"><span>Minutes of exercise</span><input type="checkbox" id="set-exercise" ${S.off.exercise?'':'checked'}></label>`+R.map(r=>`<label class="set"><span>${r[1]}</span><input type="checkbox" id="set-${r[0]}" ${S.off[r[0]]?'':'checked'}></label>`).join('');
+}
+function show(t){tab=t;for(const b of $('nav').children){const c=b.dataset.t==t;$(b.dataset.t).hidden=!c;c?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
+  ({today:drawDay,calendar:drawCal,patterns:drawPat,settings:drawSet})[t]();scrollTo(0,0)}
+
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t=='today'){day=now();part=partNow()}show(t)};
+$('prev').onclick=()=>{day=add(day,-1);drawDay()};$('next').onclick=()=>{day=add(day,1);drawDay()};
+$('am').onclick=()=>{part='m';drawDay()};$('pm').onclick=()=>{part='e';drawDay()};
+$('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=E();
+  if(b.dataset.s){const f=b.dataset.f,ex=f=='exercise';x[f]=Math.max(0,Math.min(ex?300:14,(x[f]??(ex?0:7))+ +b.dataset.s));$(ex?'mins':'hrs').textContent=x[f];change(f,x[f])}
+  else{const g=b.parentNode,id=g.dataset.id,v=+b.dataset.v;if(x[id]===v)delete x[id];else x[id]=v;for(const c of g.children)c.setAttribute('aria-pressed',x[id]===+c.dataset.v);change(id,x[id])}};
+$('form').oninput=e=>{if(e.target.id=='note'){E().note=e.target.value;change('note',e.target.value||null)}};
+$('done').onclick=()=>{flush();const x=S.e[key(day)]||{},l=on(part),n=l.filter(r=>x[r[0]]!=null).length;$('saved').textContent=`${n} of ${l.length} ratings filled in. ${part=='m'?'See you this evening.':'Good night.'}`};
+$('mprev').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);drawCal()};
+$('mnext').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);drawCal()};
+$('cal').onclick=e=>{const k=e.target.dataset.k;if(k){const [y,m,d]=k.split('-');day=new Date(y,m-1,d);part='e';show('today')}};
+$('chips').onclick=e=>{if(e.target.dataset.m){metric=e.target.dataset.m;const s=$('chips').scrollLeft;drawPat();$('chips').scrollLeft=s}};
+$('sets').onchange=e=>{const i=e.target.id.slice(4);if(i=='cycle')S.cycle=e.target.checked;else S.off[i]=!e.target.checked;const p=getP();p.settings={off:S.off,cycle:S.cycle};setP(p);flush()};
+$('copy').onclick=()=>{const c=['hours','exercise',...R.map(r=>r[0]),'period','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
+  const t=['date,'+c.join(),...Object.keys(S.e).sort().map(k=>k+','+c.map(i=>q(S.e[k][i])).join())].join('\n');
+  const a=document.createElement('a'),u=URL.createObjectURL(new File([t],'daily-compass.csv',{type:'text/csv'})),file=new File([t],'daily-compass.csv',{type:'text/csv'});
+  if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return}
+  a.href=u;a.download='daily-compass.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+// Reopening the app on a new day moves it to that day.
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden){flush();return}
+  if(!uid)return;
+  if(key(now())!=opened){opened=key(now());day=now();part=partNow();show('today')}
+  await flush();const before=JSON.stringify(S);await load();
+  if(uid&&JSON.stringify(S)!=before&&document.activeElement?.id!='note'){const y=scrollY;show(tab);scrollTo(0,y)}
+});
+addEventListener('online',flush);
+let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(tab=='patterns')drawPat()},80)});ro.observe(document.body);
+function gate(inn){$('login').hidden=inn;$('bar').hidden=!inn;if(!inn)for(const i of['today','calendar','patterns','settings'])$(i).hidden=true}
+async function enter(id){if(id===uid)return;uid=id;S={e:{},off:{},cycle:true};
+  if(!id){warn('');gate(false);return}
+  await load();if(uid!==id)return;gate(true);day=now();opened=key(day);part=partNow();show('today');flush()}
+$('lf').onsubmit=async e=>{e.preventDefault();$('signin').disabled=true;$('lerr').textContent='';
+  const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+  $('signin').disabled=false;if(error)$('lerr').textContent=error.message=='Invalid login credentials'?'That email and password don’t match.':'Couldn’t sign in: '+error.message;else $('password').value=''};
+$('out').onclick=async()=>{await flush();if(Object.keys(getP()).length){warn('Some answers haven’t synced yet. Connect to the internet, then sign out.');return}await db.auth.signOut({scope:'local'})};
+gate(false);$('login').hidden=true;
+// Supabase asks that no database calls be made inside this callback, so step out of it first.
+db.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{if(uid===null&&!s)gate(false);enter(s?.user.id??null)},0));
+}
+</script>
+</body>
+</html>
