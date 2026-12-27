@@ -36,7 +36,7 @@ main,.in{max-width:640px;margin:auto;padding-inline:18px}
 #sky.pm{color:#f3fbfa;background:linear-gradient(#0c3a43,#2a7078);--h1:#1f5f68;--h2:#154a53;--h3:#0a2b31;--orb:#ffe1d4}
 #sky svg{position:absolute;inset:auto 0 0;width:100%;height:100%}
 #sky .in{position:relative;padding-block:calc(18px + env(safe-area-inset-top)) 104px}
-#sky h1{font-size:38px;max-width:262px}
+#sky h1{font-size:31px;white-space:nowrap}
 .days{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .days button{font-weight:600;padding:0 12px;margin-inline:-12px}.days button:disabled{opacity:.4}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--field);margin:18px 0 26px}
@@ -215,7 +215,7 @@ function drawDay(){
   const e=S.e[key(day)]||{},n=Math.round((new Date(...ymd(now()))-new Date(...ymd(day)))/864e5);
   $('sky').className=part=='e'?'pm':'';
   drawRel();
-  $('date').textContent=day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  $('date').textContent=day.toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'});
   $('next').disabled=n<=0;
   $('am').setAttribute('aria-pressed',part=='m');$('pm').setAttribute('aria-pressed',part=='e');
   let h=part=='m'?`<div class="row"><b>Hours of sleep</b><div class="step"><button data-f="hours" data-s="-.5" aria-label="Half an hour less">−</button><output id="hrs">${e.hours??'–'}</output><button data-f="hours" data-s=".5" aria-label="Half an hour more">+</button></div></div>`:S.off.exercise?'':`<div class="row"><b>Minutes of exercise</b><p class="soft">Walking, trampoline, any movement that counts</p><div class="step"><button data-f="exercise" data-s="-15" aria-label="15 minutes less">−</button><output id="mins">${e.exercise??'–'}</output><button data-f="exercise" data-s="15" aria-label="15 minutes more">+</button></div></div>`;
@@ -253,7 +253,7 @@ function drawPat(){
   ['None','Mild','Med','Strong','Max'].forEach((t,v)=>g+=`<line x1="${l}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${t}</text>`);
   let p='';D.forEach((o,i)=>{const a=avg([-1,0,1].map(j=>D[i+j]?.e[metric]).filter(x=>x!=null));if(a!=null)p+=(p?'L':'M')+X(i).toFixed(1)+' '+Y(a).toFixed(1)});
   g+=`<path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>`;
-  [0,20,40].forEach(i=>g+=`<text x="${X(i)}" y="232">${D[i].d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</text>`);
+  [0,20,40].forEach(i=>g+=`<text x="${X(i)}" y="232">${D[i].d.toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}</text>`);
   $('chart').innerHTML=g;$('chart').setAttribute('width',w);
   const V=D.filter(o=>o.e[metric]!=null),sets=[];
   if(S.cycle){
