@@ -72,12 +72,17 @@ main,.in{max-width:640px;margin:auto;padding-inline:18px}
 .step button{width:54px;height:54px;background:var(--field);font-size:26px;font-weight:600}
 .step output{font:700 28px Gabarito,sans-serif;min-width:120px;text-align:center}
 textarea{width:100%;min-height:104px;margin-top:10px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);font-size:16px;resize:vertical}
+.sum{display:flex;align-items:center;gap:14px;margin-bottom:14px}.sum svg{flex:none;width:44px;height:44px}
+.ans{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto}.ans>*{margin:0;padding:11px 0;border-top:1px solid var(--line)}.ans dd{text-align:right;font-weight:700}
+.said{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border-radius:14px;padding:14px 16px;margin:6px 0 14px}
+#edit{width:100%;min-height:54px;border:2px solid var(--teal);color:var(--teal);font-weight:700;font-size:17px;margin:14px 0 8px}
+.seg button.ok::after{content:"";display:inline-block;width:7px;height:13px;margin-left:10px;border:solid var(--coral);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px)}.seg .ok[aria-pressed=true]::after{border-color:var(--on)}
 .go{width:100%;background:var(--coral);color:var(--on);font-weight:700;font-size:18px;min-height:56px;margin:10px 0 8px}
 </style>
 <main>
 <div class="seg" role="group" aria-label="Check-in"><button id="am">Morning</button><button id="pm">Evening</button></div>
 <div id="form"></div>
-<button class="go" id="done">Done</button>
+<button class="go" id="done">Done</button><button id="edit" hidden>Edit</button>
 <p id="saved" class="soft" role="status" style="text-align:center">Saves as you tap. Skip anything you like.</p>
 </main>
 </section>
@@ -214,6 +219,23 @@ const E=()=>S.e[key(day)]||={};
 const on=p=>R.filter(r=>r[3]==p&&!S.off[r[0]]);
 const opts=(id,l,v,c='')=>`<div class="opts ${c}" data-id="${id}">${l.map((w,i)=>`<button data-v="${i}" aria-pressed="${v===i}">${c?'':i}<small>${w}</small></button>`).join('')}</div>`;
 
+// A finished check-in, or any past day, shows as plain text so scrolling can't change it.
+let editing=null;
+const here=()=>key(day)+part;
+const locked=()=>editing!=here()&&(!!S.e[key(day)]?.['done'+part]||key(day)<key(now()));
+function drawSum(e){
+  const when=part=='m'?'Morning':'Evening',rows=[],skip=[],put=(n,v)=>v==null?skip.push(n):rows.push([n,v]);
+  if(S.shot&&e.shot)rows.push(['Shot','Shot day']);
+  if(part=='m')put('Hours of sleep',e.hours);else if(!S.off.exercise)put('Minutes of exercise',e.exercise);
+  for(const x of on(part))put(x[1],e[x[0]]==null?null:e[x[0]]+', '+W[e[x[0]]]);
+  if(part=='e'&&S.cycle)put('Period',F[e.period]);
+  const any=rows.length||(part=='e'&&e.note),done=any&&e['done'+part];
+  $('form').innerHTML=`<div class="sum">${done?'<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="var(--teal)"/><path d="M12 23l7 7 13-15" fill="none" stroke="var(--on)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}<h2>${!any?'Nothing recorded for this '+when.toLowerCase():when+' check-in'+(done?' done':'')}</h2></div><p class="said" id="said" hidden></p><dl class="ans" id="ans"></dl><p class="soft" id="skip"></p>`;
+  for(const [n,v] of rows){const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=n;b.textContent=v;$('ans').append(a,b)}
+  if(part=='e'&&e.note){$('said').hidden=false;$('said').textContent=e.note}
+  if(any&&skip.length)$('skip').textContent='Skipped: '+skip.join(', ').toLowerCase()+'.';
+  $('edit').textContent=any?'Edit':'Fill this in';$('saved').textContent='';
+}
 function drawDay(){
   const e=S.e[key(day)]||{},n=Math.round((new Date(...ymd(now()))-new Date(...ymd(day)))/864e5);
   $('sky').className=part=='e'?'pm':'';
@@ -221,6 +243,8 @@ function drawDay(){
   $('date').textContent=day.toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'});
   $('next').disabled=n<=0;
   $('am').setAttribute('aria-pressed',part=='m');$('pm').setAttribute('aria-pressed',part=='e');
+  $('am').classList.toggle('ok',!!e.donem);$('pm').classList.toggle('ok',!!e.donee);
+  const lock=locked();$('done').hidden=lock;$('edit').hidden=!lock;if(lock){drawSum(e);return}
   let h=part=='m'?`<div class="row"><b>Hours of sleep</b><div class="step"><button data-f="hours" data-s="-.5" aria-label="Half an hour less">−</button><output id="hrs">${e.hours??'–'}</output><button data-f="hours" data-s=".5" aria-label="Half an hour more">+</button></div></div>`:S.off.exercise?'':`<div class="row"><b>Minutes of exercise</b><p class="soft">Walking, trampoline, any movement that counts</p><div class="step"><button data-f="exercise" data-s="-15" aria-label="15 minutes less">−</button><output id="mins">${e.exercise??'–'}</output><button data-f="exercise" data-s="15" aria-label="15 minutes more">+</button></div></div>`;
   if(S.shot)h=`<div class="row"><b>Shot</b><p class="soft">Tap this on the day you get it, morning or evening</p><div class="opts one" data-id="shot"><button data-v="1" aria-pressed="${!!e.shot}">Shot day</button></div></div>`+h;
   h+=on(part).map(r=>`<div class="row"><b>${r[1]}</b><p class="soft">${r[2]}</p>${opts(r[0],W,e[r[0]])}</div>`).join('');
@@ -297,17 +321,22 @@ function drawSet(){
 function show(t){tab=t;for(const b of $('nav').children){const c=b.dataset.t==t;$(b.dataset.t).hidden=!c;c?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
   ({today:drawDay,calendar:drawCal,patterns:drawPat,settings:drawSet})[t]();scrollTo(0,0)}
 
-$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t=='today'){day=now();part=partNow()}show(t)};
-$('prev').onclick=()=>{day=add(day,-1);drawDay()};$('next').onclick=()=>{day=add(day,1);drawDay()};
-$('am').onclick=()=>{part='m';drawDay()};$('pm').onclick=()=>{part='e';drawDay()};
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;editing=null;if(t=='today'){day=now();part=partNow()}show(t)};
+$('prev').onclick=()=>{editing=null;day=add(day,-1);drawDay()};$('next').onclick=()=>{editing=null;day=add(day,1);drawDay()};
+$('am').onclick=()=>{editing=null;part='m';drawDay()};$('pm').onclick=()=>{editing=null;part='e';drawDay()};
 $('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=E();
   if(b.dataset.s){const f=b.dataset.f,ex=f=='exercise';x[f]=Math.max(0,Math.min(ex?300:14,(x[f]??(ex?0:7))+ +b.dataset.s));$(ex?'mins':'hrs').textContent=x[f];change(f,x[f])}
   else{const g=b.parentNode,id=g.dataset.id,v=+b.dataset.v;if(x[id]===v)delete x[id];else x[id]=v;for(const c of g.children)c.setAttribute('aria-pressed',x[id]===+c.dataset.v);if(id=='shot')drawRel();change(id,x[id])}};
 $('form').oninput=e=>{if(e.target.id=='note'){E().note=e.target.value;change('note',e.target.value||null)}};
-$('done').onclick=()=>{flush();const x=S.e[key(day)]||{},l=on(part),n=l.filter(r=>x[r[0]]!=null).length;$('saved').textContent=`${n} of ${l.length} ratings filled in. ${part=='m'?'See you this evening.':'Good night.'}`};
+$('done').onclick=()=>{
+  const x=S.e[key(day)]||{},ids=[part=='m'?'hours':'exercise','shot',...(part=='e'?['period','note']:[]),...on(part).map(r=>r[0])],any=ids.some(i=>x[i]!=null&&x[i]!=='');
+  if(!any&&key(day)==key(now())){$('saved').textContent='Nothing filled in yet. Tap an answer first.';return}
+  editing=null;const f='done'+part,v=any?1:undefined;if(any)E()[f]=1;else delete x[f];
+  drawDay();change(f,v);scrollTo(0,0)};
+$('edit').onclick=()=>{editing=here();drawDay()};
 $('mprev').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);drawCal()};
 $('mnext').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);drawCal()};
-$('cal').onclick=e=>{const k=e.target.dataset.k;if(k){const [y,m,d]=k.split('-');day=new Date(y,m-1,d);part='e';show('today')}};
+$('cal').onclick=e=>{const k=e.target.dataset.k;if(k){const [y,m,d]=k.split('-');editing=null;day=new Date(y,m-1,d);part='e';show('today')}};
 $('chips').onclick=e=>{if(e.target.dataset.m){metric=e.target.dataset.m;const s=$('chips').scrollLeft;drawPat();$('chips').scrollLeft=s}};
 $('sets').onchange=e=>{const i=e.target.id.slice(4);if(i=='cycle'||i=='shot')S[i]=e.target.checked;else S.off[i]=!e.target.checked;const p=getP();p.settings={off:S.off,cycle:S.cycle,shot:S.shot};setP(p);flush()};
 $('copy').onclick=()=>{const c=['hours','exercise',...R.map(r=>r[0]),'period','shot','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
