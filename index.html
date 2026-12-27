@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Daily Compass</title>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,8 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b2327);--ink:light-dark(#12343a,#e9f3f2);--soft:light-dark(#4c686c,#a5c0c0);--field:light-dark(#fde9e1,#15363b);--line:light-dark(#d5dfdf,#2b4e53);--teal:light-dark(#0f5660,#8fd6d6);--on:light-dark(#fff,#0b2327);--coral:light-dark(#d8432b,#ff8d74)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+/* Scrolling only: no pinch or double-tap zoom */
+*{box-sizing:border-box;min-width:0;touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Gabarito,system-ui,sans-serif;line-height:1.1;margin:0}
 h2{font-size:24px}p{margin:0}button,input,textarea{font:inherit;color:inherit}
@@ -142,6 +143,8 @@ nav [aria-current]{color:var(--teal);border-color:var(--coral)}
 // This key is meant to be public. The database's own rules limit each person to their own entries.
 const db=supabase.createClient('https://iybeilfzwpegizuzyvxk.supabase.co','sb_publishable_6ChjO6vrk3lZl4q-uNeZrg_I-EvV3qF');
 const $=i=>document.getElementById(i);
+// iPhones ignore the usual no-zoom setting, so stop the pinch gesture itself.
+for(const g of['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
 const R=[
 ['sleepProb','Sleep problems','Poor or broken sleep','m'],['fatigue','Fatigue','Low on energy, body or mind','m'],
 ['irritability','Irritability','Easily annoyed or frustrated','e'],['anxiety','Anxiety','Worry, tension, unease','e'],
