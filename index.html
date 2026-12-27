@@ -66,6 +66,7 @@ main,.in{max-width:640px;margin:auto;padding-inline:18px}
 .opts button{background:var(--field);min-height:54px;padding:4px 0;font-weight:700;font-size:18px;line-height:1.15}
 .opts small{display:block;font-size:13px;font-weight:500}
 .opts [aria-pressed=true]{background:var(--teal);color:var(--on)}
+.opts.dev{grid-template-columns:repeat(4,minmax(0,1fr))}.dev small{font-size:15px;font-weight:600}
 .opts.one{grid-template-columns:1fr}.opts.one button{font-size:16px}
 .one [aria-pressed=true],.period [aria-pressed=true]{background:var(--coral)}
 .step{display:flex;align-items:center;gap:14px;margin-top:10px}
@@ -158,7 +159,7 @@ const R=[
 ['swings','Mood swings','Sudden changes in how I felt','e'],['desire','Sexual desire','Just a level, not good or bad','e'],
 ['interference','Effect on my day','How much today’s feelings made work, home or time with people harder','e']];
 const HARD=['irritability','anxiety','sadness','pessimism','sensitivity','overwhelm'];
-const W=['None','Mild','Medium','Strong','Extreme'],F=['None','Spotting','Light','Medium','Heavy'];
+const W=['None','Mild','Medium','Strong','Extreme'],DV=['AM','PM','Both','Not today'],F=['None','Spotting','Light','Medium','Heavy'];
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 // Until 3 am it is still "last night", so a late check-in lands on the right day.
@@ -227,6 +228,7 @@ function drawSum(e){
   const when=part=='m'?'Morning':'Evening',rows=[],skip=[],put=(n,v)=>v==null?skip.push(n):rows.push([n,v]);
   if(S.shot&&e.shot)rows.push(['Shot','Shot day']);
   if(part=='m')put('Hours of sleep',e.hours);else if(!S.off.exercise)put('Minutes of exercise',e.exercise);
+  if(part=='e'&&!S.off.devotional)put('Sincere devotional',DV[e.devotional]);
   for(const x of on(part))put(x[1],e[x[0]]==null?null:e[x[0]]+', '+W[e[x[0]]]);
   if(part=='e'&&S.cycle)put('Period',F[e.period]);
   const any=rows.length||(part=='e'&&e.note),done=any&&e['done'+part];
@@ -246,6 +248,7 @@ function drawDay(){
   $('am').classList.toggle('ok',!!e.donem);$('pm').classList.toggle('ok',!!e.donee);
   const lock=locked();$('done').hidden=lock;$('edit').hidden=!lock;if(lock){drawSum(e);return}
   let h=part=='m'?`<div class="row"><b>Hours of sleep</b><div class="step"><button data-f="hours" data-s="-.5" aria-label="Half an hour less">−</button><output id="hrs">${e.hours??'–'}</output><button data-f="hours" data-s=".5" aria-label="Half an hour more">+</button></div></div>`:S.off.exercise?'':`<div class="row"><b>Minutes of exercise</b><p class="soft">Walking, trampoline, any movement that counts</p><div class="step"><button data-f="exercise" data-s="-15" aria-label="15 minutes less">−</button><output id="mins">${e.exercise??'–'}</output><button data-f="exercise" data-s="15" aria-label="15 minutes more">+</button></div></div>`;
+  if(part=='e'&&!S.off.devotional)h+=`<div class="row"><b>Sincere devotional</b><p class="soft">When I had one today</p>${opts('devotional',DV,e.devotional,'dev')}</div>`;
   if(S.shot)h=`<div class="row"><b>Shot</b><p class="soft">Tap this on the day you get it, morning or evening</p><div class="opts one" data-id="shot"><button data-v="1" aria-pressed="${!!e.shot}">Shot day</button></div></div>`+h;
   h+=on(part).map(r=>`<div class="row"><b>${r[1]}</b><p class="soft">${r[2]}</p>${opts(r[0],W,e[r[0]])}</div>`).join('');
   if(part=='e'){
@@ -310,13 +313,20 @@ function drawPat(){
       f=hi-m>=.4?name+' runs higher '+(Math.abs(a-z)<.4?'just after and just before a shot':a>z?'just after a shot':'in the days before your next shot'):name+' doesn’t rise around your shots';
     }
   }
+  let dev='';
+  if(!S.off.devotional){
+    // Morning ratings come first in the day, so compare them with the day before.
+    const am=R.find(r=>r[0]==metric)[3]=='m',of=o=>am?S.e[key(add(o.d,-1))]?.devotional:o.e.devotional,q=am?' the day before':'';
+    const g=['Morning','Evening','Both','None'].map((n,i)=>[n+q,V.filter(o=>of(o)===i),i]).filter(x=>x[1].length>3);
+    if(g.length>1)dev=`<div class="cmp"><h3>With a sincere devotional</h3>${g.map(x=>bar(x[0],avg(x[1].map(o=>o.e[metric])),x[2]==3?'':'a')).join('')}</div>`;
+  }
   $('cmps').innerHTML=shot+sets.map((s,i)=>{const a=avg(s[2].map(o=>o.e[metric])),b=avg(s[3].map(o=>o.e[metric]));if(s[2].length<4||s[3].length<4)return'';
     if(i==0&&!shot)f=Math.abs(a-b)<.4?name+' stays about the same '+s[4]:name+' runs '+(a>b?'higher ':'lower ')+s[4];
-        return`<div class="cmp"><h3>${s[5]}</h3>${bar(s[0],a,'a')}${bar(s[1],b,'')}</div>`}).join('');
+        return`<div class="cmp"><h3>${s[5]}</h3>${bar(s[0],a,'a')}${bar(s[1],b,'')}</div>`}).join('')+dev;
   $('find').textContent=f;
 }
 function drawSet(){
-  $('sets').innerHTML=`<label class="set"><b>Period tracking</b><input type="checkbox" id="set-cycle" ${S.cycle?'checked':''}></label><label class="set"><b>Shot tracking</b><input type="checkbox" id="set-shot" ${S.shot?'checked':''}></label><label class="set"><span>Minutes of exercise</span><input type="checkbox" id="set-exercise" ${S.off.exercise?'':'checked'}></label>`+R.map(r=>`<label class="set"><span>${r[1]}</span><input type="checkbox" id="set-${r[0]}" ${S.off[r[0]]?'':'checked'}></label>`).join('');
+  $('sets').innerHTML=`<label class="set"><b>Period tracking</b><input type="checkbox" id="set-cycle" ${S.cycle?'checked':''}></label><label class="set"><b>Shot tracking</b><input type="checkbox" id="set-shot" ${S.shot?'checked':''}></label><label class="set"><span>Minutes of exercise</span><input type="checkbox" id="set-exercise" ${S.off.exercise?'':'checked'}></label><label class="set"><span>Sincere devotional</span><input type="checkbox" id="set-devotional" ${S.off.devotional?'':'checked'}></label>`+R.map(r=>`<label class="set"><span>${r[1]}</span><input type="checkbox" id="set-${r[0]}" ${S.off[r[0]]?'':'checked'}></label>`).join('');
 }
 function show(t){tab=t;for(const b of $('nav').children){const c=b.dataset.t==t;$(b.dataset.t).hidden=!c;c?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
   ({today:drawDay,calendar:drawCal,patterns:drawPat,settings:drawSet})[t]();scrollTo(0,0)}
@@ -329,7 +339,7 @@ $('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=E(
   else{const g=b.parentNode,id=g.dataset.id,v=+b.dataset.v;if(x[id]===v)delete x[id];else x[id]=v;for(const c of g.children)c.setAttribute('aria-pressed',x[id]===+c.dataset.v);if(id=='shot')drawRel();change(id,x[id])}};
 $('form').oninput=e=>{if(e.target.id=='note'){E().note=e.target.value;change('note',e.target.value||null)}};
 $('done').onclick=()=>{
-  const x=S.e[key(day)]||{},ids=[part=='m'?'hours':'exercise','shot',...(part=='e'?['period','note']:[]),...on(part).map(r=>r[0])],any=ids.some(i=>x[i]!=null&&x[i]!=='');
+  const x=S.e[key(day)]||{},ids=[part=='m'?'hours':'exercise','shot',...(part=='e'?['period','note','devotional']:[]),...on(part).map(r=>r[0])],any=ids.some(i=>x[i]!=null&&x[i]!=='');
   if(!any&&key(day)==key(now())){$('saved').textContent='Nothing filled in yet. Tap an answer first.';return}
   editing=null;const f='done'+part,v=any?1:undefined;if(any)E()[f]=1;else delete x[f];
   drawDay();change(f,v);scrollTo(0,0)};
@@ -339,8 +349,8 @@ $('mnext').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1)
 $('cal').onclick=e=>{const k=e.target.dataset.k;if(k){const [y,m,d]=k.split('-');editing=null;day=new Date(y,m-1,d);part='e';show('today')}};
 $('chips').onclick=e=>{if(e.target.dataset.m){metric=e.target.dataset.m;const s=$('chips').scrollLeft;drawPat();$('chips').scrollLeft=s}};
 $('sets').onchange=e=>{const i=e.target.id.slice(4);if(i=='cycle'||i=='shot')S[i]=e.target.checked;else S.off[i]=!e.target.checked;const p=getP();p.settings={off:S.off,cycle:S.cycle,shot:S.shot};setP(p);flush()};
-$('copy').onclick=()=>{const c=['hours','exercise',...R.map(r=>r[0]),'period','shot','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
-  const t=['date,'+c.join(),...Object.keys(S.e).sort().map(k=>k+','+c.map(i=>q(S.e[k][i])).join())].join('\n');
+$('copy').onclick=()=>{const c=['hours','exercise','devotional',...R.map(r=>r[0]),'period','shot','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
+  const t=['date,'+c.join(),...Object.keys(S.e).sort().map(k=>k+','+c.map(i=>q(i=='devotional'?DV[S.e[k][i]]:S.e[k][i])).join())].join('\n');
   const a=document.createElement('a'),u=URL.createObjectURL(new File([t],'daily-compass.csv',{type:'text/csv'})),file=new File([t],'daily-compass.csv',{type:'text/csv'});
   if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return}
   a.href=u;a.download='daily-compass.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
