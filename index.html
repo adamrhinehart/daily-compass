@@ -65,7 +65,8 @@ main,.in{max-width:640px;margin:auto;padding-inline:18px}
 .opts button{background:var(--field);min-height:54px;padding:4px 0;font-weight:700;font-size:18px;line-height:1.15}
 .opts small{display:block;font-size:13px;font-weight:500}
 .opts [aria-pressed=true]{background:var(--teal);color:var(--on)}
-.period [aria-pressed=true]{background:var(--coral)}
+.opts.one{grid-template-columns:1fr}.opts.one button{font-size:16px}
+.one [aria-pressed=true],.period [aria-pressed=true]{background:var(--coral)}
 .step{display:flex;align-items:center;gap:14px;margin-top:10px}
 .step button{width:54px;height:54px;background:var(--field);font-size:26px;font-weight:600}
 .step output{font:700 28px Gabarito,sans-serif;min-width:120px;text-align:center}
@@ -94,7 +95,7 @@ textarea{width:100%;min-height:104px;margin-top:10px;padding:12px 14px;border:1.
 <section id="calendar" hidden><main class="page">
 <div class="mon"><button id="mprev">Earlier</button><h2 id="mname"></h2><button id="mnext">Later</button></div>
 <div class="cal" id="cal"></div>
-<p class="soft" style="margin-top:16px">Darker days were harder: it's the average of irritability, anxiety, sadness, pessimism, sensitivity and overwhelm. <span id="perkey">A coral mark means a period day.</span> Tap any day to read or change it.</p>
+<p class="soft" style="margin-top:16px">Darker days were harder: it's the average of irritability, anxiety, sadness, pessimism, sensitivity and overwhelm. <span id="perkey"></span> Tap any day to read or change it.</p>
 </main></section>
 
 <style>
@@ -105,6 +106,7 @@ textarea{width:100%;min-height:104px;margin-top:10px;padding:12px 14px;border:1.
 .cmp{margin-top:26px}.cmp h3{font-size:19px;margin-bottom:10px}
 .bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 2em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
 .bar span{height:22px;border-radius:6px;background:var(--teal)}.bar.a span{background:var(--coral)}.bar b{text-align:right}
+.cols{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;align-items:end;font-size:13px;color:var(--soft);text-align:center;line-height:20px}.cols div{height:142px;display:flex;flex-direction:column;justify-content:flex-end}.cols i{display:block;background:var(--teal);border-radius:4px 4px 0 0}.cols div:not(:nth-child(4n+1))::after{content:"";height:20px}
 </style>
 <section id="patterns" hidden><main class="page">
 <h2 id="find"></h2>
@@ -154,7 +156,7 @@ const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 // Until 3 am it is still "last night", so a late check-in lands on the right day.
 const now=()=>{const d=new Date();return add(d,d.getHours()<3?-1:0)};
 const partNow=()=>{const h=new Date().getHours();return h>=3&&h<14?'m':'e'};
-let S={e:{},off:{},cycle:true},day=now(),opened=key(day),part=partNow(),month=new Date(day.getFullYear(),day.getMonth(),1),metric='irritability',tab='today';
+let S={e:{},off:{},cycle:true,shot:false},day=now(),opened=key(day),part=partNow(),month=new Date(day.getFullYear(),day.getMonth(),1),metric='irritability',tab='today';
 
 
 let uid=null,busy=false,timer;
@@ -193,13 +195,18 @@ async function load(){
     }
     const {data,error}=await db.from('settings').select('data').maybeSingle();if(error)throw error;
     if(uid!=who)return;
-    S.e=all;S.off=data?.data.off||{};S.cycle=data?.data.cycle??true;warn('');
+    S.e=all;S.off=data?.data.off||{};S.cycle=data?.data.cycle??true;S.shot=data?.data.shot??false;warn('');
   }catch{if(uid==who)warn('Can’t reach your journal right now. You can still check in, and it will sync later.')}
   if(uid!=who)return;
   const p=getP();
-  for(const k in p)if(k=='settings'){S.off=p[k].off||{};S.cycle=p[k].cycle}
+  for(const k in p)if(k=='settings'){S.off=p[k].off||{};S.cycle=p[k].cycle;S.shot=p[k].shot??false}
     else{const x=S.e[k]||={};for(const f in p[k])if(p[k][f]===null)delete x[f];else x[f]=p[k][f]}
 }
+// Days since the latest shot on or before a day, and days until the next one after it.
+const since=d=>{for(let n=0;n<=60;n++)if(S.e[key(add(d,-n))]?.shot)return n;return null};
+const until=d=>{for(let n=1;n<=60;n++)if(S.e[key(add(d,n))]?.shot)return n;return null};
+const drawRel=()=>{const n=Math.round((new Date(...ymd(now()))-new Date(...ymd(day)))/864e5),s=S.shot?since(day):null;
+  $('rel').textContent=(n==0?'Today':n==1?'Yesterday':n+' days ago')+(s==null?'':s==0?', shot day':`, ${s} day${s==1?'':'s'} since your shot`)};
 const E=()=>S.e[key(day)]||={};
 const on=p=>R.filter(r=>r[3]==p&&!S.off[r[0]]);
 const opts=(id,l,v,c='')=>`<div class="opts ${c}" data-id="${id}">${l.map((w,i)=>`<button data-v="${i}" aria-pressed="${v===i}">${c?'':i}<small>${w}</small></button>`).join('')}</div>`;
@@ -207,11 +214,12 @@ const opts=(id,l,v,c='')=>`<div class="opts ${c}" data-id="${id}">${l.map((w,i)=
 function drawDay(){
   const e=S.e[key(day)]||{},n=Math.round((new Date(...ymd(now()))-new Date(...ymd(day)))/864e5);
   $('sky').className=part=='e'?'pm':'';
-  $('rel').textContent=n==0?'Today':n==1?'Yesterday':n+' days ago';
+  drawRel();
   $('date').textContent=day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   $('next').disabled=n<=0;
   $('am').setAttribute('aria-pressed',part=='m');$('pm').setAttribute('aria-pressed',part=='e');
   let h=part=='m'?`<div class="row"><b>Hours of sleep</b><div class="step"><button data-f="hours" data-s="-.5" aria-label="Half an hour less">−</button><output id="hrs">${e.hours??'–'}</output><button data-f="hours" data-s=".5" aria-label="Half an hour more">+</button></div></div>`:S.off.exercise?'':`<div class="row"><b>Minutes of exercise</b><p class="soft">Walking, trampoline, any movement that counts</p><div class="step"><button data-f="exercise" data-s="-15" aria-label="15 minutes less">−</button><output id="mins">${e.exercise??'–'}</output><button data-f="exercise" data-s="15" aria-label="15 minutes more">+</button></div></div>`;
+  if(S.shot)h=`<div class="row"><b>Shot</b><p class="soft">Tap this on the day you get it, morning or evening</p><div class="opts one" data-id="shot"><button data-v="1" aria-pressed="${!!e.shot}">Shot day</button></div></div>`+h;
   h+=on(part).map(r=>`<div class="row"><b>${r[1]}</b><p class="soft">${r[2]}</p>${opts(r[0],W,e[r[0]])}</div>`).join('');
   if(part=='e'){
     if(S.cycle)h+=`<div class="row"><b>Period</b>${opts('period',F,e.period,'period')}</div>`;
@@ -229,8 +237,8 @@ function drawCal(){
   $('mnext').disabled=key(add(month,n))>T;
   let h=['S','M','T','W','T','F','S'].map(d=>`<i>${d}</i>`).join('')+'<i></i>'.repeat(month.getDay());
   for(let i=0;i<n;i++){const k=key(add(month,i)),e=S.e[k],v=hard(e),p=v==null?0:Math.min(100,v*32);
-    h+=`<button data-k="${k}" ${k>T?'disabled':''} class="${v!=null?'f':''} ${p>45?'hi':''} ${k==T?'now':''} ${S.cycle&&e?.period?'per':''}" style="--p:${p}%">${i+1}</button>`}
-  $('cal').innerHTML=h;$('perkey').hidden=!S.cycle;
+    h+=`<button data-k="${k}" ${k>T?'disabled':''} class="${v!=null?'f':''} ${p>45?'hi':''} ${k==T?'now':''} ${S.cycle&&e?.period||S.shot&&e?.shot?'per':''}" style="--p:${p}%">${i+1}</button>`}
+  $('cal').innerHTML=h;$('perkey').textContent=S.cycle||S.shot?`A coral mark means a ${[S.cycle&&'period',S.shot&&'shot'].filter(Boolean).join(' or ')} day.`:'';
 }
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function drawPat(){
@@ -241,6 +249,7 @@ function drawPat(){
   const T=now(),D=[];for(let i=59;i>=0;i--){const d=add(T,-i);D.push({d,e:S.e[key(d)]||{}})}
   const w=$('chart').clientWidth||340,H=250,l=52,X=i=>l+i*(w-l-8)/59,Y=v=>206-v*44;let g='';
   if(S.cycle)D.forEach((o,i)=>{if(o.e.period){g+=`<rect x="${X(i)-(X(1)-X(0))/2}" y="26" width="${X(1)-X(0)+.5}" height="180" fill="var(--coral)" opacity=".28"/>`;if(!D[i-1]?.e.period)g+=`<text x="${Math.min(X(i),w-44)}" y="16">Period</text>`}});
+  if(S.shot)D.forEach((o,i)=>{if(o.e.shot)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="26" y2="206" stroke="var(--coral)" stroke-width="2.5"/><text x="${Math.min(X(i)-12,w-28)}" y="16">Shot</text>`});
   ['None','Mild','Med','Strong','Max'].forEach((t,v)=>g+=`<line x1="${l}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${t}</text>`);
   let p='';D.forEach((o,i)=>{const a=avg([-1,0,1].map(j=>D[i+j]?.e[metric]).filter(x=>x!=null));if(a!=null)p+=(p?'L':'M')+X(i).toFixed(1)+' '+Y(a).toFixed(1)});
   g+=`<path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>`;
@@ -259,15 +268,28 @@ function drawPat(){
     const am=R.find(r=>r[0]==metric)[3]=='m',mv=o=>am?D[D.indexOf(o)-1]?.e.exercise:o.e.exercise,mo=V.filter(o=>mv(o)!=null),q=am?' the day before':'';
     sets.push(['30 minutes or more'+q,'Under 30 minutes'+q,mo.filter(o=>mv(o)>=30),mo.filter(o=>mv(o)<30),'','With exercise']);
   }
-  let f=name+' over the last 60 days';
-  $('cmps').innerHTML=sets.map((s,i)=>{const a=avg(s[2].map(o=>o.e[metric])),b=avg(s[3].map(o=>o.e[metric]));if(s[2].length<4||s[3].length<4)return'';
-    if(i==0)f=Math.abs(a-b)<.4?name+' stays about the same '+s[4]:name+' runs '+(a>b?'higher ':'lower ')+s[4];
-    const bar=(t,v,c)=>`<div class="bar ${c}">${t}<div><span style="display:block;width:${Math.max(2,v*25)}%"></span></div><b>${v.toFixed(1)}</b></div>`;
-    return`<div class="cmp"><h3>${s[5]}</h3>${bar(s[0],a,'a')}${bar(s[1],b,'')}</div>`}).join('');
+  let f=name+' over the last 60 days',shot='';
+  const bar=(t,v,c)=>`<div class="bar ${c}">${t}<div><span style="display:block;width:${Math.max(2,v*25)}%"></span></div><b>${v.toFixed(1)}</b></div>`;
+  if(S.shot){
+    // Uses the real shot dates, so 14-day and 17-day gaps both work. A stretch with no next shot yet can't be sorted into "before".
+    const G={a:[],m:[],z:[]},by=[];
+    for(const o of V){const s=since(o.d),u=until(o.d);if(s==null&&u==null)continue;const v=o.e[metric];
+      if(s!=null&&s<=16)(by[s]||=[]).push(v);
+      if(s!=null&&s<=2)G.a.push(v);else if(u!=null&&u<=3)G.z.push(v);else if(s!=null&&u!=null)G.m.push(v)}
+    if(G.a.length>3&&G.m.length>3&&G.z.length>3){
+      const a=avg(G.a),m=avg(G.m),z=avg(G.z),hi=Math.max(a,z);
+      shot=`<div class="cmp"><h3>Around your shot</h3>${bar('First 3 days, shot day included',a,'a')}${bar('Days in between',m,'')}${bar('Last 3 days before the next',z,'a')}</div>`;
+      shot+=`<div class="cmp"><h3>Average by days since your shot</h3><div class="cols">${Array.from({length:17},(_,i)=>{const v=avg(by[i]||[]);return`<div><i style="height:${v==null?0:Math.max(3,v*30)}px"></i>${i%4?'':i}</div>`}).join('')}</div></div>`;
+      f=hi-m>=.4?name+' runs higher '+(Math.abs(a-z)<.4?'just after and just before a shot':a>z?'just after a shot':'in the days before your next shot'):name+' doesn’t rise around your shots';
+    }
+  }
+  $('cmps').innerHTML=shot+sets.map((s,i)=>{const a=avg(s[2].map(o=>o.e[metric])),b=avg(s[3].map(o=>o.e[metric]));if(s[2].length<4||s[3].length<4)return'';
+    if(i==0&&!shot)f=Math.abs(a-b)<.4?name+' stays about the same '+s[4]:name+' runs '+(a>b?'higher ':'lower ')+s[4];
+        return`<div class="cmp"><h3>${s[5]}</h3>${bar(s[0],a,'a')}${bar(s[1],b,'')}</div>`}).join('');
   $('find').textContent=f;
 }
 function drawSet(){
-  $('sets').innerHTML=`<label class="set"><b>Period tracking</b><input type="checkbox" id="set-cycle" ${S.cycle?'checked':''}></label><label class="set"><span>Minutes of exercise</span><input type="checkbox" id="set-exercise" ${S.off.exercise?'':'checked'}></label>`+R.map(r=>`<label class="set"><span>${r[1]}</span><input type="checkbox" id="set-${r[0]}" ${S.off[r[0]]?'':'checked'}></label>`).join('');
+  $('sets').innerHTML=`<label class="set"><b>Period tracking</b><input type="checkbox" id="set-cycle" ${S.cycle?'checked':''}></label><label class="set"><b>Shot tracking</b><input type="checkbox" id="set-shot" ${S.shot?'checked':''}></label><label class="set"><span>Minutes of exercise</span><input type="checkbox" id="set-exercise" ${S.off.exercise?'':'checked'}></label>`+R.map(r=>`<label class="set"><span>${r[1]}</span><input type="checkbox" id="set-${r[0]}" ${S.off[r[0]]?'':'checked'}></label>`).join('');
 }
 function show(t){tab=t;for(const b of $('nav').children){const c=b.dataset.t==t;$(b.dataset.t).hidden=!c;c?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
   ({today:drawDay,calendar:drawCal,patterns:drawPat,settings:drawSet})[t]();scrollTo(0,0)}
@@ -277,15 +299,15 @@ $('prev').onclick=()=>{day=add(day,-1);drawDay()};$('next').onclick=()=>{day=add
 $('am').onclick=()=>{part='m';drawDay()};$('pm').onclick=()=>{part='e';drawDay()};
 $('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=E();
   if(b.dataset.s){const f=b.dataset.f,ex=f=='exercise';x[f]=Math.max(0,Math.min(ex?300:14,(x[f]??(ex?0:7))+ +b.dataset.s));$(ex?'mins':'hrs').textContent=x[f];change(f,x[f])}
-  else{const g=b.parentNode,id=g.dataset.id,v=+b.dataset.v;if(x[id]===v)delete x[id];else x[id]=v;for(const c of g.children)c.setAttribute('aria-pressed',x[id]===+c.dataset.v);change(id,x[id])}};
+  else{const g=b.parentNode,id=g.dataset.id,v=+b.dataset.v;if(x[id]===v)delete x[id];else x[id]=v;for(const c of g.children)c.setAttribute('aria-pressed',x[id]===+c.dataset.v);if(id=='shot')drawRel();change(id,x[id])}};
 $('form').oninput=e=>{if(e.target.id=='note'){E().note=e.target.value;change('note',e.target.value||null)}};
 $('done').onclick=()=>{flush();const x=S.e[key(day)]||{},l=on(part),n=l.filter(r=>x[r[0]]!=null).length;$('saved').textContent=`${n} of ${l.length} ratings filled in. ${part=='m'?'See you this evening.':'Good night.'}`};
 $('mprev').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);drawCal()};
 $('mnext').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);drawCal()};
 $('cal').onclick=e=>{const k=e.target.dataset.k;if(k){const [y,m,d]=k.split('-');day=new Date(y,m-1,d);part='e';show('today')}};
 $('chips').onclick=e=>{if(e.target.dataset.m){metric=e.target.dataset.m;const s=$('chips').scrollLeft;drawPat();$('chips').scrollLeft=s}};
-$('sets').onchange=e=>{const i=e.target.id.slice(4);if(i=='cycle')S.cycle=e.target.checked;else S.off[i]=!e.target.checked;const p=getP();p.settings={off:S.off,cycle:S.cycle};setP(p);flush()};
-$('copy').onclick=()=>{const c=['hours','exercise',...R.map(r=>r[0]),'period','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
+$('sets').onchange=e=>{const i=e.target.id.slice(4);if(i=='cycle'||i=='shot')S[i]=e.target.checked;else S.off[i]=!e.target.checked;const p=getP();p.settings={off:S.off,cycle:S.cycle,shot:S.shot};setP(p);flush()};
+$('copy').onclick=()=>{const c=['hours','exercise',...R.map(r=>r[0]),'period','shot','note'],q=v=>typeof v=='string'&&/^[=+\-@]/.test(v)?q(' '+v):/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v??'';
   const t=['date,'+c.join(),...Object.keys(S.e).sort().map(k=>k+','+c.map(i=>q(S.e[k][i])).join())].join('\n');
   const a=document.createElement('a'),u=URL.createObjectURL(new File([t],'daily-compass.csv',{type:'text/csv'})),file=new File([t],'daily-compass.csv',{type:'text/csv'});
   if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return}
@@ -301,7 +323,7 @@ document.addEventListener('visibilitychange',async()=>{
 addEventListener('online',flush);
 let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(tab=='patterns')drawPat()},80)});ro.observe(document.body);
 function gate(inn){$('login').hidden=inn;$('bar').hidden=!inn;if(!inn)for(const i of['today','calendar','patterns','settings'])$(i).hidden=true}
-async function enter(id){if(id===uid)return;uid=id;S={e:{},off:{},cycle:true};
+async function enter(id){if(id===uid)return;uid=id;S={e:{},off:{},cycle:true,shot:false};
   if(!id){warn('');gate(false);return}
   await load();if(uid!==id)return;gate(true);day=now();opened=key(day);part=partNow();show('today');flush()}
 $('lf').onsubmit=async e=>{e.preventDefault();$('signin').disabled=true;$('lerr').textContent='';
